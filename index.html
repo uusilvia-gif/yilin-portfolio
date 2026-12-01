@@ -73,28 +73,12 @@ img { max-width: 100%; display: block; }
 
 .cursor-ripples {
   position: fixed;
-  inset: 0;
-  z-index: 1001;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.cursor-ripple {
-  position: absolute;
+  top: 0;
+  left: 0;
   width: 128px;
   height: 128px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side,
-    transparent 57%, rgb(0 0 0 / 7%) 61%, rgb(255 255 255 / 28%) 64%, transparent 68%,
-    transparent 88%, rgb(0 0 0 / 15%) 94%, rgb(255 255 255 / 48%) 97%, transparent 100%);
-  animation: ripple-expand 900ms cubic-bezier(.22, .55, .4, 1) both;
-}
-
-@keyframes ripple-expand {
-  0% { transform: translate(-50%, -50%) scale(.10); opacity: 0; }
-  14% { opacity: 1; }
-  65% { opacity: .55; }
-  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+  z-index: 1001;
+  pointer-events: none;
 }
 
 /* ═══════════════════════════════════════════
@@ -1223,7 +1207,7 @@ img { max-width: 100%; display: block; }
 </style>
 </head>
 <body>
-<div class="cursor-ripples" id="cursorRipples" aria-hidden="true"></div>
+<canvas class="cursor-ripples" id="cursorRipples" width="128" height="128" aria-hidden="true" hidden></canvas>
 
 <!-- ═══════ Navigation ═══════ -->
 <nav class="nav" id="nav">
@@ -1815,41 +1799,91 @@ img { max-width: 100%; display: block; }
 </footer>
 
 <script>
-// Each wave keeps the position where it started until it fades.
-{
-  const layer = document.getElementById('cursorRipples');
+// Reveal a patch of one continuous water surface sampled in page coordinates.
+function initCursorWater() {
+  const canvas = document.getElementById('cursorRipples');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const size = canvas.width, radius = size / 2;
+  const image = ctx.createImageData(size, size);
+  const edge = new Float32Array(size * size);
+  const swellX = new Float32Array(size), crossX = new Float32Array(size);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let lastTime = -Infinity, lastX = 0, lastY = 0;
+  let pointerX = 0, pointerY = 0, frame = 0, paintedAt = -Infinity;
+  let drawnX = NaN, drawnY = NaN;
 
-  window.addEventListener('pointermove', event => {
-    if (event.pointerType !== 'mouse' || event.buttons || reducedMotion.matches) return;
-    const { clientX: x, clientY: y } = event;
-    const now = performance.now();
-    const elapsed = now - lastTime;
-    const distance = Math.hypot(x - lastX, y - lastY);
-    if (elapsed < 160 || (Number.isFinite(lastTime) && distance < 4)) return;
-    if (elapsed < 360 && distance < 36) return;
-
-    const wave = document.createElement('span');
-    wave.className = 'cursor-ripple';
-    wave.style.left = x + 'px';
-    wave.style.top = y + 'px';
-    wave.addEventListener('animationend', () => wave.remove(), { once: true });
-    layer.append(wave);
-    lastTime = now;
-    lastX = x;
-    lastY = y;
-  }, { passive: true });
-
-  function clearRipples() {
-    if (layer.firstChild) layer.replaceChildren();
-    lastTime = -Infinity;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const distance = Math.hypot(x + .5 - radius, y + .5 - radius);
+      const u = Math.max(0, Math.min(1, (1 - distance / radius) * 2.5));
+      edge[y * size + x] = u * u * (3 - 2 * u);
+    }
   }
 
-  reducedMotion.addEventListener('change', clearRipples);
-  window.addEventListener('blur', clearRipples);
-  window.addEventListener('scroll', clearRipples, { passive: true });
+  function paint(left, top, time) {
+    // Two crossing swells travel at different speeds. The pointer only reveals them.
+    for (let x = 0; x < size; x++) {
+      const pageX = left + x;
+      swellX[x] = pageX * .116 + .74 * Math.sin(pageX * .029 + time * .41) - time * 1.12;
+      crossX[x] = pageX * .051 + .62 * Math.sin(pageX * .037 - time * .28) + time * .73;
+    }
+    for (let y = 0; y < size; y++) {
+      const pageY = top + y;
+      const swellY = pageY * .045 + 1.65 * Math.sin(pageY * .039 + time * .46);
+      const crossY = -pageY * .071 + .64 * Math.sin(pageY * .051 - time * .34);
+      for (let x = 0; x < size; x++) {
+        const i = y * size + x;
+        const phase = swellX[x] + swellY + .85 * Math.sin(crossX[x] + crossY);
+        const slope = Math.sin(phase) * (1 + .85 * Math.cos(phase));
+        const light = slope > 0 ? 255 : 0;
+        const rgba = i * 4;
+        image.data[rgba] = image.data[rgba + 1] = image.data[rgba + 2] = light;
+        image.data[rgba + 3] = slope * slope * edge[i] * (slope > 0 ? 57 : 33);
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+  }
+
+  function draw(now) {
+    const left = Math.round(pointerX - radius), top = Math.round(pointerY - radius);
+    const pageX = left + window.scrollX, pageY = top + window.scrollY;
+    canvas.style.transform = 'translate3d(' + left + 'px,' + top + 'px,0)';
+    if (pageX !== drawnX || pageY !== drawnY || now - paintedAt >= 30) {
+      paint(pageX, pageY, now / 1000);
+      paintedAt = now;
+      drawnX = pageX;
+      drawnY = pageY;
+    }
+    frame = requestAnimationFrame(draw);
+  }
+
+  function hide() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    canvas.hidden = true;
+    paintedAt = -Infinity;
+  }
+
+  function show(event) {
+    if (event.pointerType !== 'mouse' || reducedMotion.matches) return;
+    pointerX = event.clientX;
+    pointerY = event.clientY;
+    if (!frame) {
+      canvas.hidden = false;
+      frame = requestAnimationFrame(draw);
+    }
+  }
+
+  window.addEventListener('pointerover', show, { passive: true });
+  window.addEventListener('pointermove', show, { passive: true });
+  window.addEventListener('pointerout', event => { if (!event.relatedTarget) hide(); });
+  window.addEventListener('pointerdown', event => { if (event.pointerType !== 'mouse') hide(); });
+  window.addEventListener('blur', hide);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); });
+  reducedMotion.addEventListener('change', hide);
 }
+initCursorWater();
 
 // ═══════ Navigation scroll effect ═══════
 const nav = document.getElementById('nav');
