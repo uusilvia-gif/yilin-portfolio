@@ -71,16 +71,6 @@ a:hover:not(:where(.btn, .contact-link)) { color: var(--accent-light); }
 
 img { max-width: 100%; display: block; }
 
-.cursor-ripples {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 128px;
-  height: 128px;
-  z-index: 1001;
-  pointer-events: none;
-}
-
 /* ═══════════════════════════════════════════
    Layout
    ═══════════════════════════════════════════ */
@@ -204,52 +194,12 @@ img { max-width: 100%; display: block; }
   overflow: hidden;
 }
 
-.hero-bg {
+#heroDust {
   position: absolute;
   inset: 0;
-  z-index: 0;
-}
-
-.hero-bg-circle {
-  position: absolute;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center,
-    rgba(126, 126, 126, .6) 0%, rgba(173, 173, 173, .36) 40%,
-    rgba(219, 219, 219, .19) 64%, transparent 78%);
-  filter: blur(32px);
-}
-
-.hero-bg-circle:nth-child(1) {
-  width: 600px;
-  height: 600px;
-  opacity: .78;
-  top: -10%;
-  right: -10%;
-  animation: float 20s ease-in-out infinite;
-}
-
-.hero-bg-circle:nth-child(2) {
-  width: 400px;
-  height: 400px;
-  opacity: .67;
-  bottom: -5%;
-  left: -5%;
-  animation: float 25s ease-in-out infinite reverse;
-}
-
-.hero-bg-circle:nth-child(3) {
-  width: 300px;
-  height: 300px;
-  opacity: .44;
-  top: 40%;
-  left: 30%;
-  animation: float 18s ease-in-out infinite 3s;
-}
-
-@keyframes float {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33% { transform: translate(30px, -30px) scale(1.05); }
-  66% { transform: translate(-20px, 20px) scale(0.95); }
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .hero-content {
@@ -1205,9 +1155,9 @@ img { max-width: 100%; display: block; }
   .about-highlights { grid-template-columns: 1fr; }
 }
 </style>
+<script defer src="hero-dust.js"></script>
 </head>
 <body>
-<canvas class="cursor-ripples" id="cursorRipples" width="128" height="128" aria-hidden="true" hidden></canvas>
 
 <!-- ═══════ Navigation ═══════ -->
 <nav class="nav" id="nav">
@@ -1229,11 +1179,7 @@ img { max-width: 100%; display: block; }
 
 <!-- ═══════ Hero ═══════ -->
 <section class="hero" id="hero">
-  <div class="hero-bg">
-    <div class="hero-bg-circle"></div>
-    <div class="hero-bg-circle"></div>
-    <div class="hero-bg-circle"></div>
-  </div>
+  <canvas id="heroDust" aria-hidden="true"></canvas>
   <div class="container hero-content">
     <div class="hero-tag">交互设计师 &amp; 产品体验设计师</div>
     <h1 class="hero-name">潘怡霖</h1>
@@ -1799,92 +1745,6 @@ img { max-width: 100%; display: block; }
 </footer>
 
 <script>
-// Reveal a patch of one continuous water surface sampled in page coordinates.
-function initCursorWater() {
-  const canvas = document.getElementById('cursorRipples');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  const size = canvas.width, radius = size / 2;
-  const image = ctx.createImageData(size, size);
-  const edge = new Float32Array(size * size);
-  const swellX = new Float32Array(size), crossX = new Float32Array(size);
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let pointerX = 0, pointerY = 0, frame = 0, paintedAt = -Infinity;
-  let drawnX = NaN, drawnY = NaN;
-
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const distance = Math.hypot(x + .5 - radius, y + .5 - radius);
-      const u = Math.max(0, Math.min(1, (1 - distance / radius) * 2.5));
-      edge[y * size + x] = u * u * (3 - 2 * u);
-    }
-  }
-
-  function paint(left, top, time) {
-    // Two crossing swells travel at different speeds. The pointer only reveals them.
-    for (let x = 0; x < size; x++) {
-      const pageX = left + x;
-      swellX[x] = pageX * .116 + .74 * Math.sin(pageX * .029 + time * .41) - time * 1.12;
-      crossX[x] = pageX * .051 + .62 * Math.sin(pageX * .037 - time * .28) + time * .73;
-    }
-    for (let y = 0; y < size; y++) {
-      const pageY = top + y;
-      const swellY = pageY * .045 + 1.65 * Math.sin(pageY * .039 + time * .46);
-      const crossY = -pageY * .071 + .64 * Math.sin(pageY * .051 - time * .34);
-      for (let x = 0; x < size; x++) {
-        const i = y * size + x;
-        const phase = swellX[x] + swellY + .85 * Math.sin(crossX[x] + crossY);
-        const slope = Math.sin(phase) * (1 + .85 * Math.cos(phase));
-        const light = slope > 0 ? 255 : 0;
-        const rgba = i * 4;
-        image.data[rgba] = image.data[rgba + 1] = image.data[rgba + 2] = light;
-        image.data[rgba + 3] = slope * slope * edge[i] * (slope > 0 ? 57 : 33);
-      }
-    }
-    ctx.putImageData(image, 0, 0);
-  }
-
-  function draw(now) {
-    const left = Math.round(pointerX - radius), top = Math.round(pointerY - radius);
-    const pageX = left + window.scrollX, pageY = top + window.scrollY;
-    canvas.style.transform = 'translate3d(' + left + 'px,' + top + 'px,0)';
-    if (pageX !== drawnX || pageY !== drawnY || now - paintedAt >= 30) {
-      paint(pageX, pageY, now / 1000);
-      paintedAt = now;
-      drawnX = pageX;
-      drawnY = pageY;
-    }
-    frame = requestAnimationFrame(draw);
-  }
-
-  function hide() {
-    cancelAnimationFrame(frame);
-    frame = 0;
-    canvas.hidden = true;
-    paintedAt = -Infinity;
-  }
-
-  function show(event) {
-    if (event.pointerType !== 'mouse' || reducedMotion.matches) return;
-    pointerX = event.clientX;
-    pointerY = event.clientY;
-    if (!frame) {
-      canvas.hidden = false;
-      frame = requestAnimationFrame(draw);
-    }
-  }
-
-  window.addEventListener('pointerover', show, { passive: true });
-  window.addEventListener('pointermove', show, { passive: true });
-  window.addEventListener('pointerout', event => { if (!event.relatedTarget) hide(); });
-  window.addEventListener('pointerdown', event => { if (event.pointerType !== 'mouse') hide(); });
-  window.addEventListener('blur', hide);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); });
-  reducedMotion.addEventListener('change', hide);
-}
-initCursorWater();
-
 // ═══════ Navigation scroll effect ═══════
 const nav = document.getElementById('nav');
 window.addEventListener('scroll', () => {
