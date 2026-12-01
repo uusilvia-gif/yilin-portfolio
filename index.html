@@ -73,27 +73,12 @@ img { max-width: 100%; display: block; }
 
 .cursor-ripples {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 64px;
+  height: 64px;
   z-index: 1001;
-  overflow: hidden;
   pointer-events: none;
-}
-
-.cursor-ripple {
-  position: absolute;
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side,
-    transparent 53%, rgb(0 0 0 / 8%) 59%, rgb(255 255 255 / 32%) 62%, transparent 66%,
-    transparent 78%, rgb(0 0 0 / 16%) 86%, rgb(255 255 255 / 55%) 90%, transparent 97%);
-  animation: cursor-wave 780ms cubic-bezier(.2, .6, .35, 1) both;
-}
-
-@keyframes cursor-wave {
-  0% { transform: translate(-50%, -50%) scale(.18); opacity: 0; }
-  15% { opacity: 1; }
-  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
 }
 
 /* ═══════════════════════════════════════════
@@ -1222,7 +1207,7 @@ img { max-width: 100%; display: block; }
 </style>
 </head>
 <body>
-<div class="cursor-ripples" id="cursorRipples" aria-hidden="true"></div>
+<canvas class="cursor-ripples" id="cursorRipples" width="64" height="64" aria-hidden="true" hidden></canvas>
 
 <!-- ═══════ Navigation ═══════ -->
 <nav class="nav" id="nav">
@@ -1814,41 +1799,110 @@ img { max-width: 100%; display: block; }
 </footer>
 
 <script>
-// Emit short, local waves only while a mouse is moving.
-{
-  const layer = document.getElementById('cursorRipples');
+// A small field of stationary grains bends around a moving wave center.
+function initCursorFlow() {
+  const canvas = document.getElementById('cursorRipples');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const size = 64;
+  const radius = 22;
+  const spacing = 4;
+  const fadeDuration = 420;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let lastTime = -Infinity;
-  let lastX = 0;
-  let lastY = 0;
+  let frame = 0, lastFrame = 0, lastMove = 0;
+  let mouseX = 0, mouseY = 0, centerX = 0, centerY = 0;
+
+  function clearFlow() {
+    if (!frame) return;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    canvas.hidden = true;
+    ctx.clearRect(0, 0, size, size);
+  }
+
+  function draw(now) {
+    const age = Math.max(0, now - lastMove);
+    if (age >= fadeDuration) {
+      clearFlow();
+      return;
+    }
+
+    const dt = Math.max(0, now - lastFrame);
+    lastFrame = now;
+    const dx = mouseX - centerX, dy = mouseY - centerY;
+    // Ease around turns, but keep even fast sweeps close to the pointer.
+    const lag = Math.min(Math.exp(-dt / 38), 6 / (Math.hypot(dx, dy) || 1));
+    const wakeX = dx * lag, wakeY = dy * lag;
+    centerX = mouseX - wakeX;
+    centerY = mouseY - wakeY;
+    const left = Math.round(centerX - size / 2), top = Math.round(centerY - size / 2);
+    canvas.style.transform = 'translate3d(' + left + 'px,' + top + 'px,0)';
+    ctx.clearRect(0, 0, size, size);
+
+    const opacity = Math.min(1, (fadeDuration - age) / 320);
+    const phase = now * .006;
+    const firstCol = Math.floor((centerX - radius) / spacing);
+    const lastCol = Math.ceil((centerX + radius) / spacing);
+    const firstRow = Math.floor((centerY - radius) / spacing);
+    const lastRow = Math.ceil((centerY + radius) / spacing);
+    for (let row = firstRow; row <= lastRow; row++) {
+      for (let col = firstCol; col <= lastCol; col++) {
+        // Each grain keeps its place in viewport coordinates as the field passes.
+        const seed = Math.sin(col * 127.1 + row * 311.7) * 43758.5453;
+        const grain = seed - Math.floor(seed);
+        const x = (col + .16 + grain * .68) * spacing;
+        const y = (row + .5 + .34 * Math.sin(seed)) * spacing;
+        const rx = x - centerX, ry = y - centerY;
+        const distance = Math.hypot(rx, ry);
+        if (distance >= radius) continue;
+
+        const falloff = 1 - (distance / radius) ** 2;
+        const wave = Math.sin(distance * .30 - phase + grain * .35);
+        const push = (2 + 1.4 * wave) * falloff / Math.max(distance, 1);
+        const px = x - left + rx * push + wakeX * falloff * .3;
+        const py = y - top + ry * push + wakeY * falloff * .3;
+        const angle = Math.atan2(ry, rx) + Math.PI / 2 + .65 * wave + (grain - .5) * .8;
+        const halfLength = .52 + falloff * .56;
+        const sx = Math.cos(angle) * halfLength, sy = Math.sin(angle) * halfLength;
+        ctx.globalAlpha = opacity * falloff * (.46 + grain * .40);
+        ctx.beginPath();
+        ctx.moveTo(px - sx, py - sy);
+        ctx.lineTo(px + sx, py + sy);
+        ctx.stroke();
+      }
+    }
+    frame = requestAnimationFrame(draw);
+  }
 
   window.addEventListener('pointermove', event => {
     if (event.pointerType !== 'mouse' || event.buttons || reducedMotion.matches) return;
     const { clientX: x, clientY: y } = event;
-    const now = performance.now();
-    const elapsed = now - lastTime;
-    if (elapsed < 130 || (elapsed < 600 && Math.hypot(x - lastX, y - lastY) < 24)) return;
+    if (frame && mouseX === x && mouseY === y) return;
+    mouseX = x;
+    mouseY = y;
+    lastMove = performance.now();
+    if (frame) return;
 
-    const wave = document.createElement('span');
-    wave.className = 'cursor-ripple';
-    wave.style.left = x + 'px';
-    wave.style.top = y + 'px';
-    wave.addEventListener('animationend', () => wave.remove(), { once: true });
-    layer.append(wave);
-    lastTime = now;
-    lastX = x;
-    lastY = y;
+    const pixels = Math.round(size * Math.min(window.devicePixelRatio || 1, 2));
+    if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
+    ctx.setTransform(pixels / size, 0, 0, pixels / size, 0, 0);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#616161';
+    centerX = x;
+    centerY = y;
+    lastFrame = lastMove;
+    canvas.hidden = false;
+    frame = requestAnimationFrame(draw);
   }, { passive: true });
 
-  function clearRipples() {
-    if (layer.firstChild) layer.replaceChildren();
-    lastTime = -Infinity;
-  }
-
-  reducedMotion.addEventListener('change', clearRipples);
-  window.addEventListener('blur', clearRipples);
-  window.addEventListener('scroll', clearRipples, { passive: true });
+  window.addEventListener('pointerout', event => { if (!event.relatedTarget) clearFlow(); });
+  window.addEventListener('blur', clearFlow);
+  window.addEventListener('scroll', clearFlow, { passive: true });
+  reducedMotion.addEventListener('change', clearFlow);
 }
+initCursorFlow();
 
 // ═══════ Navigation scroll effect ═══════
 const nav = document.getElementById('nav');
