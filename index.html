@@ -71,6 +71,31 @@ a:hover:not(:where(.btn, .contact-link)) { color: var(--accent-light); }
 
 img { max-width: 100%; display: block; }
 
+.cursor-ripples {
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cursor-ripple {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side,
+    transparent 53%, rgb(0 0 0 / 8%) 59%, rgb(255 255 255 / 32%) 62%, transparent 66%,
+    transparent 78%, rgb(0 0 0 / 16%) 86%, rgb(255 255 255 / 55%) 90%, transparent 97%);
+  animation: cursor-wave 780ms cubic-bezier(.2, .6, .35, 1) both;
+}
+
+@keyframes cursor-wave {
+  0% { transform: translate(-50%, -50%) scale(.18); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+
 /* ═══════════════════════════════════════════
    Layout
    ═══════════════════════════════════════════ */
@@ -1197,6 +1222,7 @@ img { max-width: 100%; display: block; }
 </style>
 </head>
 <body>
+<div class="cursor-ripples" id="cursorRipples" aria-hidden="true"></div>
 
 <!-- ═══════ Navigation ═══════ -->
 <nav class="nav" id="nav">
@@ -1788,6 +1814,42 @@ img { max-width: 100%; display: block; }
 </footer>
 
 <script>
+// Emit short, local waves only while a mouse is moving.
+{
+  const layer = document.getElementById('cursorRipples');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let lastTime = -Infinity;
+  let lastX = 0;
+  let lastY = 0;
+
+  window.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' || event.buttons || reducedMotion.matches) return;
+    const { clientX: x, clientY: y } = event;
+    const now = performance.now();
+    const elapsed = now - lastTime;
+    if (elapsed < 130 || (elapsed < 600 && Math.hypot(x - lastX, y - lastY) < 24)) return;
+
+    const wave = document.createElement('span');
+    wave.className = 'cursor-ripple';
+    wave.style.left = x + 'px';
+    wave.style.top = y + 'px';
+    wave.addEventListener('animationend', () => wave.remove(), { once: true });
+    layer.append(wave);
+    lastTime = now;
+    lastX = x;
+    lastY = y;
+  }, { passive: true });
+
+  function clearRipples() {
+    if (layer.firstChild) layer.replaceChildren();
+    lastTime = -Infinity;
+  }
+
+  reducedMotion.addEventListener('change', clearRipples);
+  window.addEventListener('blur', clearRipples);
+  window.addEventListener('scroll', clearRipples, { passive: true });
+}
+
 // ═══════ Navigation scroll effect ═══════
 const nav = document.getElementById('nav');
 window.addEventListener('scroll', () => {
