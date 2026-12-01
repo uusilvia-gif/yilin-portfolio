@@ -73,12 +73,28 @@ img { max-width: 100%; display: block; }
 
 .cursor-ripples {
   position: fixed;
-  top: 0;
-  left: 0;
+  inset: 0;
+  z-index: 1001;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cursor-ripple {
+  position: absolute;
   width: 128px;
   height: 128px;
-  z-index: 1001;
-  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(closest-side,
+    transparent 57%, rgb(0 0 0 / 7%) 61%, rgb(255 255 255 / 28%) 64%, transparent 68%,
+    transparent 88%, rgb(0 0 0 / 15%) 94%, rgb(255 255 255 / 48%) 97%, transparent 100%);
+  animation: ripple-expand 900ms cubic-bezier(.22, .55, .4, 1) both;
+}
+
+@keyframes ripple-expand {
+  0% { transform: translate(-50%, -50%) scale(.10); opacity: 0; }
+  14% { opacity: 1; }
+  65% { opacity: .55; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
 }
 
 /* ═══════════════════════════════════════════
@@ -1207,7 +1223,7 @@ img { max-width: 100%; display: block; }
 </style>
 </head>
 <body>
-<canvas class="cursor-ripples" id="cursorRipples" width="128" height="128" aria-hidden="true" hidden></canvas>
+<div class="cursor-ripples" id="cursorRipples" aria-hidden="true"></div>
 
 <!-- ═══════ Navigation ═══════ -->
 <nav class="nav" id="nav">
@@ -1799,124 +1815,41 @@ img { max-width: 100%; display: block; }
 </footer>
 
 <script>
-// A softly lit water surface follows the pointer and bends into turns.
-function initCursorFlow() {
-  const canvas = document.getElementById('cursorRipples');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  const size = canvas.width;
-  const radius = size / 2;
-  const wavelength = 44;
-  const fadeDuration = 420;
+// Each wave keeps the position where it started until it fades.
+{
+  const layer = document.getElementById('cursorRipples');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let frame = 0, lastFrame = 0, lastMove = 0;
-  let mouseX = 0, mouseY = 0, centerX = 0, centerY = 0;
-
-  let heading = 0;
-  let surface;
-  const edge = ctx.createRadialGradient(radius, radius, 0, radius, radius, radius);
-  edge.addColorStop(0, '#000');
-  edge.addColorStop(.52, '#000');
-  edge.addColorStop(.83, 'rgba(0, 0, 0, .62)');
-  edge.addColorStop(1, 'transparent');
-
-  // Paint one extra wavelength so the curved crests can travel without a seam.
-  function createSurface() {
-    const tile = document.createElement('canvas');
-    tile.width = size + wavelength;
-    tile.height = size;
-    const brush = tile.getContext('2d');
-    const image = brush.createImageData(tile.width, tile.height);
-    for (let y = 0; y < tile.height; y++) {
-      const offsetY = y - radius;
-      const bend = .0068 * offsetY ** 2 + 4 * Math.sin(offsetY / 23);
-      for (let x = 0; x < tile.width; x++) {
-        const phase = (x + bend) * 2 * Math.PI / wavelength;
-        const crest = ((1 + Math.cos(phase)) / 2) ** 5;
-        const trough = ((1 + Math.cos(phase - 1.05)) / 2) ** 3;
-        const light = crest - trough;
-        const i = 4 * (y * tile.width + x);
-        const tone = light > 0 ? 255 : 0;
-        image.data[i] = image.data[i + 1] = image.data[i + 2] = tone;
-        image.data[i + 3] = Math.abs(light) * (light > 0 ? 96 : 49);
-      }
-    }
-    brush.putImageData(image, 0, 0);
-    return tile;
-  }
-
-  function clearFlow() {
-    if (!frame) return;
-    cancelAnimationFrame(frame);
-    frame = 0;
-    canvas.hidden = true;
-    ctx.clearRect(0, 0, size, size);
-  }
-
-  function draw(now) {
-    const age = Math.max(0, now - lastMove);
-    if (age >= fadeDuration) {
-      clearFlow();
-      return;
-    }
-
-    const dt = Math.max(0, now - lastFrame);
-    lastFrame = now;
-    const dx = mouseX - centerX, dy = mouseY - centerY;
-    // Ease around turns, but keep even fast sweeps close to the pointer.
-    const lag = Math.min(Math.exp(-dt / 38), 6 / (Math.hypot(dx, dy) || 1));
-    centerX = mouseX - dx * lag;
-    centerY = mouseY - dy * lag;
-    if (Math.hypot(dx, dy) > .5) {
-      const turn = Math.atan2(dy, dx) - heading;
-      heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt / 85));
-    }
-    const left = Math.round(centerX - size / 2), top = Math.round(centerY - size / 2);
-    canvas.style.transform = 'translate3d(' + left + 'px,' + top + 'px,0)';
-    ctx.clearRect(0, 0, size, size);
-
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, (fadeDuration - age) / 320);
-    ctx.translate(radius, radius);
-    ctx.rotate(heading);
-    const offset = wavelength - (now * .032 % wavelength);
-    ctx.drawImage(surface, offset, 0, size, size, -radius, -radius, size, size);
-    ctx.restore();
-
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.fillStyle = edge;
-    ctx.fillRect(0, 0, size, size);
-    ctx.globalCompositeOperation = 'source-over';
-    frame = requestAnimationFrame(draw);
-  }
+  let lastTime = -Infinity, lastX = 0, lastY = 0;
 
   window.addEventListener('pointermove', event => {
     if (event.pointerType !== 'mouse' || event.buttons || reducedMotion.matches) return;
     const { clientX: x, clientY: y } = event;
-    if (frame && mouseX === x && mouseY === y) return;
-    mouseX = x;
-    mouseY = y;
-    lastMove = performance.now();
-    if (frame) return;
+    const now = performance.now();
+    const elapsed = now - lastTime;
+    const distance = Math.hypot(x - lastX, y - lastY);
+    if (elapsed < 160 || (Number.isFinite(lastTime) && distance < 4)) return;
+    if (elapsed < 360 && distance < 36) return;
 
-    const pixels = Math.round(size * Math.min(window.devicePixelRatio || 1, 2));
-    if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
-    ctx.setTransform(pixels / size, 0, 0, pixels / size, 0, 0);
-    if (!surface) surface = createSurface();
-    centerX = x;
-    centerY = y;
-    lastFrame = lastMove;
-    canvas.hidden = false;
-    frame = requestAnimationFrame(draw);
+    const wave = document.createElement('span');
+    wave.className = 'cursor-ripple';
+    wave.style.left = x + 'px';
+    wave.style.top = y + 'px';
+    wave.addEventListener('animationend', () => wave.remove(), { once: true });
+    layer.append(wave);
+    lastTime = now;
+    lastX = x;
+    lastY = y;
   }, { passive: true });
 
-  window.addEventListener('pointerout', event => { if (!event.relatedTarget) clearFlow(); });
-  window.addEventListener('blur', clearFlow);
-  window.addEventListener('scroll', clearFlow, { passive: true });
-  reducedMotion.addEventListener('change', clearFlow);
+  function clearRipples() {
+    if (layer.firstChild) layer.replaceChildren();
+    lastTime = -Infinity;
+  }
+
+  reducedMotion.addEventListener('change', clearRipples);
+  window.addEventListener('blur', clearRipples);
+  window.addEventListener('scroll', clearRipples, { passive: true });
 }
-initCursorFlow();
 
 // ═══════ Navigation scroll effect ═══════
 const nav = document.getElementById('nav');
