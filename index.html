@@ -170,7 +170,6 @@ img { max-width: 100%; display: block; }
   flex-direction: column;
   gap: 5px;
   border: none;
-  border-radius: 10px;
   cursor: pointer;
   padding: 8px;
 }
@@ -311,7 +310,6 @@ img { max-width: 100%; display: block; }
   align-items: center;
   gap: 8px;
   padding: 14px 32px;
-  border-radius: 100px;
   font-family: var(--font-en);
   font-size: 0.9rem;
   font-weight: 500;
@@ -323,6 +321,7 @@ img { max-width: 100%; display: block; }
 
 /* Shared frosted finish for controls on both the page and the dark gallery. */
 :is(.btn, .project-detail-btn, .contact-link, .nav-toggle, .gallery-close, .gallery-nav-btn) {
+  border-radius: 6px;
   --glass-center: rgba(212, 212, 212, .65);
   color: #282828;
   --glass-edge: rgba(0, 0, 0, .24);
@@ -679,7 +678,6 @@ img { max-width: 100%; display: block; }
   margin-top: 16px;
   padding: 10px 20px;
   border: 1.5px solid var(--glass-edge);
-  border-radius: 100px;
   font-family: var(--font-cn);
   font-size: 0.85rem;
   cursor: pointer;
@@ -727,7 +725,6 @@ img { max-width: 100%; display: block; }
   top: 24px;
   right: 24px;
   border: 1px solid var(--glass-edge);
-  border-radius: 50%;
   width: 48px;
   height: 48px;
   display: flex;
@@ -773,7 +770,6 @@ img { max-width: 100%; display: block; }
 
 .gallery-nav-btn {
   border: 1px solid var(--glass-edge);
-  border-radius: 50%;
   width: 44px;
   height: 44px;
   display: flex;
@@ -1111,7 +1107,6 @@ img { max-width: 100%; display: block; }
   gap: 10px;
   padding: 14px 28px;
   border: 1px solid var(--glass-edge);
-  border-radius: 100px;
   font-size: 0.9rem;
   transition: all var(--transition);
 }
