@@ -14,14 +14,13 @@
 :root {
   --bg-primary: #fff;
   --bg-card: #ffffff;
-  --accent: #7a2332;
-  --accent-light: #9a3a4a;
-  --accent-hover: #5e1a27;
+  --accent: #383838;
+  --accent-light: #585858;
   --gray-gradient: linear-gradient(135deg, #f5f5f5, #d5d5d5);
   --gray-halo: #dedede;
   --text-primary: #2d2d2d;
-  --text-secondary: #5a5555;
-  --text-muted: #8a8080;
+  --text-secondary: #555;
+  --text-muted: #737373;
   --line: #000;
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
   --shadow-md: 0 8px 30px rgba(0, 0, 0, 0.08);
@@ -166,8 +165,8 @@ img { max-width: 100%; display: block; }
   display: none;
   flex-direction: column;
   gap: 5px;
-  background: none;
   border: none;
+  border-radius: 10px;
   cursor: pointer;
   padding: 8px;
 }
@@ -201,14 +200,16 @@ img { max-width: 100%; display: block; }
 .hero-bg-circle {
   position: absolute;
   border-radius: 50%;
-  opacity: 0.15;
-  filter: blur(80px);
+  background: radial-gradient(ellipse at center,
+    rgba(126, 126, 126, .6) 0%, rgba(173, 173, 173, .36) 40%,
+    rgba(219, 219, 219, .19) 64%, transparent 78%);
+  filter: blur(32px);
 }
 
 .hero-bg-circle:nth-child(1) {
   width: 600px;
   height: 600px;
-  background: var(--gray-gradient);
+  opacity: .78;
   top: -10%;
   right: -10%;
   animation: float 20s ease-in-out infinite;
@@ -217,7 +218,7 @@ img { max-width: 100%; display: block; }
 .hero-bg-circle:nth-child(2) {
   width: 400px;
   height: 400px;
-  background: var(--gray-gradient);
+  opacity: .67;
   bottom: -5%;
   left: -5%;
   animation: float 25s ease-in-out infinite reverse;
@@ -226,7 +227,7 @@ img { max-width: 100%; display: block; }
 .hero-bg-circle:nth-child(3) {
   width: 300px;
   height: 300px;
-  background: var(--gray-gradient);
+  opacity: .44;
   top: 40%;
   left: 30%;
   animation: float 18s ease-in-out infinite 3s;
@@ -316,27 +317,41 @@ img { max-width: 100%; display: block; }
   border: none;
 }
 
-.btn-primary {
-  background: var(--accent);
-  color: #fff;
+/* Shared frosted finish for controls on both the page and the dark gallery. */
+:is(.btn, .project-detail-btn, .contact-link, .nav-toggle, .gallery-close, .gallery-nav-btn) {
+  --glass-center: rgba(212, 212, 212, .65);
+  color: #282828;
+  --glass-edge: rgba(0, 0, 0, .24);
+  background:
+    radial-gradient(ellipse at 18% 0%, rgba(255, 255, 255, .8), transparent 62%),
+    linear-gradient(165deg, rgba(250, 250, 250, .88), var(--glass-center) 61%, rgba(239, 239, 239, .76));
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 1px #fff, inset 0 -1px 1px rgba(255, 255, 255, .7),
+              0 0 0 1px rgba(0, 0, 0, .10), 0 3px 9px rgba(0, 0, 0, .09);
 }
 
-.btn-primary:hover {
-  background: var(--accent-hover);
-  color: #fff;
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+:is(.btn, .project-detail-btn, .contact-link, .nav-toggle, .gallery-close, .gallery-nav-btn):hover {
+  --glass-center: rgba(188, 188, 188, .72);
+  color: #161616;
+  --glass-edge: rgba(0, 0, 0, .4);
+}
+
+:is(.btn, .project-detail-btn, .contact-link, .nav-toggle, .gallery-close, .gallery-nav-btn):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.gallery-overlay button:focus-visible { outline-color: #fff; }
+
+.btn-primary {
+  --glass-center: rgba(174, 174, 174, .65);
 }
 
 .btn-outline {
-  background: transparent;
-  color: var(--accent);
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--glass-edge);
 }
 
-.btn-outline:hover {
-  background: var(--accent);
-  color: #fff;
+.btn-primary:hover, .btn-outline:hover {
   transform: translateY(-2px);
 }
 
@@ -657,21 +672,13 @@ img { max-width: 100%; display: block; }
   gap: 6px;
   margin-top: 16px;
   padding: 10px 20px;
-  background: transparent;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--glass-edge);
   border-radius: 100px;
   font-family: var(--font-cn);
   font-size: 0.85rem;
-  color: var(--text-secondary);
   cursor: pointer;
   transition: all var(--transition);
   align-self: flex-start;
-}
-
-.project-detail-btn:hover {
-  border-color: var(--line);
-  color: var(--accent);
-  background: var(--gray-gradient);
 }
 
 .project-detail-btn svg {
@@ -683,7 +690,7 @@ img { max-width: 100%; display: block; }
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(26, 20, 18, 0.92);
+  background: rgba(22, 22, 22, 0.92);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   display: flex;
@@ -713,22 +720,19 @@ img { max-width: 100%; display: block; }
   position: fixed;
   top: 24px;
   right: 24px;
-  background: rgba(255,255,255,0.1);
-  border: 1px solid var(--line);
+  border: 1px solid var(--glass-edge);
   border-radius: 50%;
   width: 48px;
   height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
   cursor: pointer;
   transition: all var(--transition);
   z-index: 10;
 }
 
 .gallery-close:hover {
-  background: rgba(255,255,255,0.2);
   transform: rotate(90deg);
 }
 
@@ -762,21 +766,15 @@ img { max-width: 100%; display: block; }
 }
 
 .gallery-nav-btn {
-  background: rgba(255,255,255,0.1);
-  border: 1px solid var(--line);
+  border: 1px solid var(--glass-edge);
   border-radius: 50%;
   width: 44px;
   height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
   cursor: pointer;
   transition: all var(--transition);
-}
-
-.gallery-nav-btn:hover {
-  background: rgba(255,255,255,0.2);
 }
 
 .gallery-counter {
@@ -1109,17 +1107,13 @@ img { max-width: 100%; display: block; }
   align-items: center;
   gap: 10px;
   padding: 14px 28px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--glass-edge);
   border-radius: 100px;
-  color: var(--text-primary);
   font-size: 0.9rem;
   transition: all var(--transition);
 }
 
 .contact-link:hover {
-  background: var(--gray-gradient);
-  border-color: var(--line);
-  color: var(--text-primary);
   transform: translateY(-2px);
 }
 
