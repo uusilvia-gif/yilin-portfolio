@@ -50,6 +50,7 @@ html {
 }
 
 body {
+  isolation: isolate;
   font-family: var(--font-cn);
   background: var(--bg-primary);
   color: var(--text-primary);
@@ -194,8 +195,9 @@ img { max-width: 100%; display: block; }
   overflow: hidden;
 }
 
-#heroDust {
-  position: absolute;
+#siteDust {
+  position: fixed;
+  z-index: -1;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -475,10 +477,6 @@ img { max-width: 100%; display: block; }
 /* ═══════════════════════════════════════════
    Skills
    ═══════════════════════════════════════════ */
-.skills-section {
-  background: var(--bg-primary);
-}
-
 .skills-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -585,11 +583,11 @@ img { max-width: 100%; display: block; }
   transform: translateY(-4px);
 }
 
-.project-card:nth-child(even) {
+.project-card:nth-child(odd) {
   direction: rtl;
 }
 
-.project-card:nth-child(even) > * {
+.project-card:nth-child(odd) > * {
   direction: ltr;
 }
 
@@ -630,6 +628,17 @@ img { max-width: 100%; display: block; }
   flex-shrink: 0;
 }
 
+#project-guchuan { scroll-margin-top: 90px; }
+#project-guchuan .project-visual { background: #f5f5f2; }
+#project-guchuan .project-cover-img { object-fit: contain; }
+.timeline-case-link {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: .9rem;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+
 /* Gallery Modal */
 .gallery-overlay {
   position: fixed;
@@ -659,6 +668,56 @@ img { max-width: 100%; display: block; }
   flex-direction: column;
   align-items: center;
   gap: 20px;
+}
+
+.gallery-overlay #siteDust { position: absolute; }
+
+.gallery-caption {
+  max-width: 82ch;
+  text-align: center;
+  color: #f1f1f1;
+  font: 400 .95rem/1.6 var(--font-en), sans-serif;
+}
+
+.gallery-zoom {
+  color: #fff;
+  background: #000;
+  border: 1px solid #888;
+  border-radius: 6px;
+  font: inherit;
+  font-size: .85rem;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.gallery-overlay.has-caption .gallery-images img { height: auto; aspect-ratio: 16 / 9; max-height: 64vh; }
+.gallery-overlay.is-zoomed .gallery-content {
+  display: block;
+  overflow: auto;
+  flex: none;
+  height: 58vh;
+  overscroll-behavior: contain;
+}
+.gallery-overlay.is-zoomed .gallery-images {
+  width: max-content;
+  transform: none !important;
+  transition: none;
+}
+.gallery-overlay.is-zoomed .gallery-images img { display: none; }
+.gallery-overlay.is-zoomed .gallery-images img.is-current {
+  display: block;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  border-radius: 0;
+}
+
+@media (max-height: 480px) {
+  .gallery-overlay.has-caption .gallery-modal { gap: 6px; }
+  .gallery-overlay.has-caption .gallery-images img { max-height: 52vh; }
+  .gallery-overlay.is-zoomed .gallery-content { height: 49vh; }
+  .gallery-overlay.is-zoomed .gallery-images img.is-current { max-height: none; }
 }
 
 .gallery-close {
@@ -909,10 +968,6 @@ img { max-width: 100%; display: block; }
 /* ═══════════════════════════════════════════
    Education
    ═══════════════════════════════════════════ */
-.education-section {
-  background: var(--bg-primary);
-}
-
 .edu-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -994,7 +1049,6 @@ img { max-width: 100%; display: block; }
    Contact
    ═══════════════════════════════════════════ */
 .contact-section {
-  background: var(--bg-primary);
   color: var(--text-primary);
   position: relative;
   overflow: hidden;
@@ -1064,7 +1118,6 @@ img { max-width: 100%; display: block; }
 
 /* Footer */
 .footer {
-  background: var(--bg-primary);
   border-top: 1px solid var(--line);
   padding: 24px 0;
   text-align: center;
@@ -1122,7 +1175,7 @@ img { max-width: 100%; display: block; }
   .about-photo-frame { aspect-ratio: 16/9; }
   .skills-grid { grid-template-columns: repeat(2, 1fr); }
   .project-card { grid-template-columns: 1fr; min-height: auto; }
-  .project-card:nth-child(even) { direction: ltr; }
+  .project-card:nth-child(odd) { direction: ltr; }
   .project-visual { min-height: 200px; aspect-ratio: 16/9; }
   .edu-grid { grid-template-columns: 1fr; }
 }
@@ -1158,6 +1211,7 @@ img { max-width: 100%; display: block; }
 <script defer src="hero-dust.js"></script>
 </head>
 <body>
+<canvas id="siteDust" aria-hidden="true"></canvas>
 
 <!-- ═══════ Navigation ═══════ -->
 <nav class="nav" id="nav">
@@ -1179,7 +1233,6 @@ img { max-width: 100%; display: block; }
 
 <!-- ═══════ Hero ═══════ -->
 <section class="hero" id="hero">
-  <canvas id="heroDust" aria-hidden="true"></canvas>
   <div class="container hero-content">
     <div class="hero-tag">交互设计师 &amp; 产品体验设计师</div>
     <h1 class="hero-name">潘怡霖</h1>
@@ -1319,6 +1372,27 @@ img { max-width: 100%; display: block; }
       <p class="section-title-en">Selected Projects</p>
     </div>
     <div class="projects-list">
+
+      <article class="project-card reveal" data-project="8" id="project-guchuan">
+        <div class="project-visual">
+          <img src="images/projects/guchuan/01.webp" width="1920" height="1080" alt="谷川联行智慧园区管理 SaaS 作品封面" class="project-cover-img" loading="lazy">
+        </div>
+        <div class="project-info">
+          <div class="project-year">2026.09 — 至今</div>
+          <h3 class="project-name">谷川联行 · 智慧园区管理 SaaS</h3>
+          <p class="project-subtitle">产品经理（兼设计工作）</p>
+          <p class="project-desc">在招商网络旗舰版，合同把房源、账单与入驻企业连接起来。我负责设计物业计费流程与园区运营模块，从园区访谈、跨端交互原型到研发验收，推动运营模块从 0 到 1 上线。</p>
+          <div class="project-tags">
+            <span class="project-tag">B 端 SaaS</span>
+            <span class="project-tag">物业计费</span>
+            <span class="project-tag">多角色协作</span>
+          </div>
+          <button class="project-detail-btn" onclick="openGallery(8)" aria-label="查看谷川智慧园区项目详情">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            查看详情
+          </button>
+        </div>
+      </article>
 
       <!-- 走进故宫 · 远程导览 -->
       <div class="project-card reveal" data-project="1">
@@ -1580,7 +1654,7 @@ img { max-width: 100%; display: block; }
 </section>
 
 <!-- ═══════ Project Gallery Modal ═══════ -->
-<div class="gallery-overlay" id="galleryOverlay">
+<div class="gallery-overlay" id="galleryOverlay" role="dialog" aria-modal="true" aria-label="项目作品画廊" inert>
   <div class="gallery-modal">
     <button class="gallery-close" onclick="closeGallery()" aria-label="关闭画廊">
       <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -1588,14 +1662,16 @@ img { max-width: 100%; display: block; }
     <div class="gallery-content" id="galleryContent">
       <div class="gallery-images" id="galleryImages"></div>
     </div>
+    <p class="gallery-caption" id="galleryCaption" aria-live="polite" hidden></p>
     <div class="gallery-nav">
       <button class="gallery-nav-btn" onclick="galleryPrev()" aria-label="上一张">
         <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
-      <span class="gallery-counter" id="galleryCounter"></span>
+      <span class="gallery-counter" id="galleryCounter" aria-live="polite"></span>
       <button class="gallery-nav-btn" onclick="galleryNext()" aria-label="下一张">
         <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
       </button>
+      <button type="button" class="gallery-zoom" id="galleryZoom" aria-pressed="false" hidden>原尺寸</button>
     </div>
   </div>
 </div>
@@ -1620,6 +1696,7 @@ img { max-width: 100%; display: block; }
           <li>梳理水、电、气、热四类表具的计费规则，设计管理后台、移动作业端和租客门户的协作流程，并用 Vue 3 与 TypeScript 制作可运行的高保真原型。</li>
           <li>在招商网络旗舰版第三批交付中，处理 150 个产品及 UI 问题。</li>
         </ul>
+        <a class="timeline-case-link" href="#project-guchuan">查看智慧园区案例</a>
       </div>
       <!-- Experience 2 -->
       <div class="timeline-item reveal">
@@ -1800,7 +1877,8 @@ document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
 document.querySelectorAll('a[href^="#"]').forEach(anchor => {
   anchor.addEventListener('click', function(e) {
     e.preventDefault();
-    const target = document.querySelector(this.getAttribute('href'));
+    const id = this.hash.slice(1);
+    const target = id ? document.getElementById(id) : document.documentElement;
     if (target) {
       const navHeight = nav.offsetHeight;
       const targetPosition = target.getBoundingClientRect().top + window.scrollY - navHeight;
@@ -1811,6 +1889,20 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
 
 // ═══════ Project Gallery ═══════
 const galleryData = {
+  8: [
+    { src: "images/projects/guchuan/01.webp", alt: "谷川联行 · 智慧园区管理 SaaS", caption: "这份案例从招商网络旗舰版的整体架构开始，再沿物业抄表和租户报修两条路径，展开我负责的产品与交互设计。" },
+    { src: "images/projects/guchuan/02.webp", alt: "招商网络旗舰版的业务架构与角色入口", caption: "对外，门户连接招商人与选址企业。对内，园区团队把线索推进到签约。合同把企业与房源对应起来，成为后续收款、抄表和报修的依据。" },
+    { src: "images/projects/guchuan/03.webp", alt: "前端技术、部署方案与 AI 辅助原型工作流", caption: "Vue 3 和 TypeScript 支撑交互原型，物业与财务共用一组模拟读数。我用 AI 辅助实现，再与研发核对字段、权限和验收条件。" },
+    { src: "images/projects/guchuan/04.webp", alt: "智能填表的模拟解析与园区客服问答方案", caption: "填表原型将房源描述转为字段，使用人核对后保存。园区客服方案先匹配常见问题，再检索园区知识，依据不足时可以转人工。" },
+    { src: "images/projects/guchuan/05.webp", alt: "物业操作权限、数据范围与 AI 取数边界", caption: "物业人员即使有抄表权限，也须获得一块表所关联的全部房源权限。AI 跟进诊断须经本人确认，最多取最近 20 条有权查看的非私密跟进。" },
+    { src: "images/projects/guchuan/06.webp", alt: "业务背景与我的角色", caption: "作为产品经理（兼设计工作），我从园区访谈梳理角色分工，用 PRD、交互原型和验收标准推进研发交付。" },
+    { src: "images/projects/guchuan/07.webp", alt: "表具、房源与计费依据", caption: "为水、电、气、热四类表具配置价格和抄表规则。园区可沿表具、房源、合同和读数核对费用依据。" },
+    { src: "images/projects/guchuan/08.webp", alt: "读数不完整时的出账决策", caption: "总表读数暂缺时，依据完整的分表直接费用可出账，公摊费用待结算。用量异常则通过提醒提示复核。" },
+    { src: "images/projects/guchuan/09.webp", alt: "报修从提交到验收", caption: "租户在门户发起申请，园区在全园区台账受理，一线人员在个人队列处理，租户可查看进度和验收记录。" },
+    { src: "images/projects/guchuan/10.webp", alt: "报修验收与投诉满意度", caption: "报修示例中，72 小时未验收可自动通过。投诉超时会提醒租户与跟进人，是否满意由租户主动选择。" },
+    { src: "images/projects/guchuan/11.webp", alt: "从公告投递到确认知悉", caption: "园区分别查看各渠道的投递结果、阅读与确认状态。租户主动确认后留下知悉回执。" },
+    { src: "images/projects/guchuan/12.webp", alt: "可运行原型与交付", caption: "我用 Vue 3 与 TypeScript 建立可运行原型，以共享模拟数据核验抄表、出账和财务明细，协同研发推动运营模块上线。" }
+  ],
   1: [
     { src: "images/projects/project_01_p00.jpg", alt: "走进故宫 · 项目背景与目标" },
     { src: "images/projects/project_01_p01.jpg", alt: "走进故宫 · 调查访谈与核心痛点" },
@@ -1891,68 +1983,90 @@ const galleryData = {
   ]
 };
 
+const overlay = document.getElementById('galleryOverlay');
+const galleryImages = document.getElementById('galleryImages');
+const galleryContent = document.getElementById('galleryContent');
+const galleryCaption = document.getElementById('galleryCaption');
+const galleryZoom = document.getElementById('galleryZoom');
 let currentGallery = [];
 let currentIndex = 0;
+let galleryOpener = null;
 
 function openGallery(projectId) {
   currentGallery = galleryData[projectId] || [];
-  currentIndex = 0;
-  renderGallery();
-  document.getElementById('galleryOverlay').classList.add('active');
-  document.body.style.overflow = 'hidden';
-}
-
-function closeGallery() {
-  document.getElementById('galleryOverlay').classList.remove('active');
-  document.body.style.overflow = '';
-}
-
-function renderGallery() {
-  const container = document.getElementById('galleryImages');
-  const images = currentGallery.map(({ src, alt }) => {
+  if (!currentGallery.length) return;
+  galleryOpener = document.activeElement;
+  const images = currentGallery.map(({src, alt, caption}, i) => {
     const image = document.createElement('img');
     image.src = src;
     image.alt = alt;
-    image.loading = 'lazy';
+    image.loading = i === 0 ? 'eager' : 'lazy';
+    if (caption) {
+      image.width = 1920;
+      image.height = 1080;
+    }
     return image;
   });
-  container.replaceChildren(...images);
-  container.style.transform = 'translateX(-' + (currentIndex * 100) + '%)';
-  document.getElementById('galleryCounter').textContent =
-    (currentIndex + 1) + ' / ' + currentGallery.length;
+  galleryImages.replaceChildren(...images);
+  selectGalleryPage(0);
+  overlay.inert = false;
+  overlay.classList.add('active');
+  document.body.style.overflow = 'hidden';
+  overlay.querySelector('.gallery-close').focus({ preventScroll: true });
 }
 
-function galleryNext() {
-  if (currentIndex < currentGallery.length - 1) {
-    currentIndex++;
-    const container = document.getElementById('galleryImages');
-    container.style.transform = 'translateX(-' + (currentIndex * 100) + '%)';
-    document.getElementById('galleryCounter').textContent =
-      (currentIndex + 1) + ' / ' + currentGallery.length;
+function closeGallery() {
+  overlay.classList.remove('active');
+  overlay.inert = true;
+  document.body.style.overflow = '';
+  galleryOpener?.focus({ preventScroll: true });
+}
+
+function setZoom(zoomed) {
+  overlay.classList.toggle('is-zoomed', zoomed);
+  galleryZoom.textContent = zoomed ? '适应窗口' : '原尺寸';
+  galleryZoom.setAttribute('aria-pressed', String(zoomed));
+  galleryContent.scrollTo(0, 0);
+}
+
+function selectGalleryPage(index) {
+  if (index < 0 || index >= currentGallery.length) return;
+  setZoom(false);
+  currentIndex = index;
+  const caption = currentGallery[index].caption || '';
+  galleryCaption.textContent = caption;
+  galleryCaption.hidden = !caption;
+  galleryZoom.hidden = !caption;
+  overlay.classList.toggle('has-caption', Boolean(caption));
+  [...galleryImages.children].forEach((image, i) => image.classList.toggle('is-current', i === index));
+  galleryImages.style.transform = 'translateX(-' + (index * 100) + '%)';
+  document.getElementById('galleryCounter').textContent = (index + 1) + ' / ' + currentGallery.length;
+}
+
+if (location.hash === '#guchuan-architecture') {
+  const study = document.getElementById('project-guchuan');
+  study.scrollIntoView({block:'start', behavior:'instant'});
+  study.querySelector('button').focus({preventScroll:true});
+  openGallery(8);
+  selectGalleryPage(1);
+}
+
+function galleryNext() { selectGalleryPage(currentIndex + 1); }
+function galleryPrev() { selectGalleryPage(currentIndex - 1); }
+
+galleryZoom.addEventListener('click', () => setZoom(!overlay.classList.contains('is-zoomed')));
+overlay.addEventListener('click', event => { if (event.target === overlay) closeGallery(); });
+document.addEventListener('keydown', event => {
+  if (!overlay.classList.contains('active')) return;
+  if (event.key === 'Escape') closeGallery();
+  if (event.key === 'ArrowRight') galleryNext();
+  if (event.key === 'ArrowLeft') galleryPrev();
+  if (event.key === 'Tab') {
+    const buttons = [...overlay.querySelectorAll('button:not([hidden])')];
+    const first = buttons[0], last = buttons[buttons.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
-}
-
-function galleryPrev() {
-  if (currentIndex > 0) {
-    currentIndex--;
-    const container = document.getElementById('galleryImages');
-    container.style.transform = 'translateX(-' + (currentIndex * 100) + '%)';
-    document.getElementById('galleryCounter').textContent =
-      (currentIndex + 1) + ' / ' + currentGallery.length;
-  }
-}
-
-// Close gallery on overlay click
-document.getElementById('galleryOverlay').addEventListener('click', function(e) {
-  if (e.target === this) closeGallery();
-});
-
-// Keyboard navigation
-document.addEventListener('keydown', function(e) {
-  if (!document.getElementById('galleryOverlay').classList.contains('active')) return;
-  if (e.key === 'Escape') closeGallery();
-  if (e.key === 'ArrowRight') galleryNext();
-  if (e.key === 'ArrowLeft') galleryPrev();
 });
 </script>
 </body>
